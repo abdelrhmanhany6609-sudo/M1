@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لوحة التحكم | buy me</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f6fb;--surface:#fff;--text:#14182b;--muted:#5d6380;--brand:#2f4bff;--brand-ink:#fff;--accent:#ffd84d;--line:#e2e5f1;--danger:#d32f4a;--ok:#12805c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1220;--surface:#191d33;--text:#eef0fb;--muted:#a0a6c6;--brand:#6f84ff;--brand-ink:#0b0e1d;--line:#2b3052;--danger:#ff6b85;--ok:#4cd6a4;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Cairo',Tahoma,Arial,sans-serif;line-height:1.6}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;flex-wrap:wrap}
+.top h1{margin:0;font-size:1.2rem}
+.btn{border:0;border-radius:10px;background:var(--brand);color:var(--brand-ink);font-weight:800;padding:9px 16px}
+.btn.y{background:var(--accent);color:#14182b}
+.sm{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 12px;font-weight:600}
+.sm.d{color:var(--danger)}
+.note{margin:12px 16px 0;padding:10px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-inline-start:5px solid var(--accent);font-size:.93rem}
+.tabs{display:flex;gap:6px;padding:12px 16px 0;overflow-x:auto}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 16px;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 16px;max-width:900px}
+.box h3{margin:0 0 8px;font-size:1.05rem}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.fg .w{grid-column:1/-1}
+.box input,.box select{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--bg);height:42px}
+.box input[type=color]{padding:3px}
+.box label{display:block;font-weight:600;font-size:.9rem;margin:2px 0}
+.ar{display:grid;grid-template-columns:52px 1fr 100px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ar .acts{grid-column:1/-1}
+textarea{font:inherit;color:inherit}
+.th{width:52px;height:52px;border-radius:10px;display:grid;place-items:center;font-size:1.7rem;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.err{color:var(--danger);font-size:.88rem;min-height:1.3em}
+.rowc{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:60;font-weight:600;display:none;max-width:90%}
+</style>
+</head>
+<body>
+<div class="top"><h1>لوحة تحكم buy me</h1><div class="acts"><button class="btn y" data-a="export">⬇ تنزيل data.js</button><button class="sm d" data-a="reset">تجاهل التعديلات</button></div></div>
+<div class="note"><b>إزاي تنشر تعديلاتك؟</b> عدّل هنا، اضغط "تنزيل data.js"، وبعدها ارفع الملف على GitHub بدل القديم (نفس الاسم). التعديلات بتتحفظ مؤقتاً على جهازك لحد ما تنشرها.</div>
+<div class="tabs" id="tabs"></div>
+<div id="main"></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="data.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function num(n){return Number(n).toLocaleString("ar-EG")}
+  var S=null;
+  try{var d=localStorage.getItem("buyme_draft");if(d)S=JSON.parse(d)}catch(e){}
+  if(!S||!Array.isArray(S.products))S=JSON.parse(JSON.stringify(window.STORE||{products:[]}));
+  S.products=S.products||[];S.coupons=S.coupons||[];S.offers=S.offers||[];
+  var tab="products",ed={},confirm_=null;
+  function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display="none"},2200)}
+  function save(){try{localStorage.setItem("buyme_draft",JSON.stringify(S))}catch(e){toast("مساحة التخزين ممتلئة. نزّل data.js دلوقتي.")}}
+  function okImg(s){s=String(s||"").trim();return/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,|[\w\-.\/]+\.(png|jpe?g|webp|gif|svg)$)/i.test(s)?s:""}
+  function th(p){var i=okImg((Array.isArray(p.imgs)&&p.imgs[0])||p.img);return'<div class="th" style="background:'+esc(p.bg||"#dfe4ff")+'">'+(i?'<img src="'+esc(i)+'" alt="">':esc(p.e||"📦"))+'</div>'}
+  function cats(){var a=[];S.products.forEach(function(p){if(p.c&&a.indexOf(p.c)<0)a.push(p.c)});return a}
+  function nextId(){return S.products.reduce(function(m,p){return Math.max(m,Number(p.id)||0)},0)+1}
+  function find(id){for(var i=0;i<S.products.length;i++)if(Number(S.products[i].id)===id)return S.products[i];return null}
+
+  function ensure(){ed.imgs=ed.imgs||[];ed.rev=ed.rev||[]}
+  function galHtml(){var l=ed.imgs||[];return l.length?l.map(function(u,i){return'<div style="text-align:center"><div class="th"><img src="'+esc(u)+'" alt=""></div><button class="sm" data-a="mainimg" data-i="'+i+'">'+(i?"رئيسية":"✓ رئيسية")+'</button><button class="sm d" data-a="delimg" data-i="'+i+'" aria-label="حذف الصورة">✕</button></div>'}).join(""):"<small>مفيش صور. هيظهر الإيموجي بدلها.</small>"}
+  function revsHtml(){var l=ed.rev||[];return l.length?l.map(function(r,i){return'<div class="rowc"><div><b>'+esc(r.n)+'</b> <span style="color:#f5a623">'+"★".repeat(Math.min(5,Math.max(1,Number(r.r)||5)))+'</span><br><small>'+esc(r.t)+'</small></div><button class="sm d" data-a="delrev" data-i="'+i+'">حذف</button></div>'}).join(""):"<small>مفيش تقييمات لسه.</small>"}
+  function productsHtml(){
+    var e=ed,h='<div class="box"><h3>'+(e.id?"تعديل منتج":"إضافة منتج")+'</h3><div class="fg">'
+    +'<div class="w"><label for="f-n">اسم المنتج</label><input id="f-n" maxlength="80" value="'+esc(e.n)+'"></div>'
+    +'<div><label for="f-c">القسم</label><input id="f-c" list="dl" maxlength="30" value="'+esc(e.c)+'"><datalist id="dl">'+cats().map(function(c){return'<option value="'+esc(c)+'">'}).join("")+'</datalist></div>'
+    +'<div><label for="f-e">الرمز (إيموجي)</label><input id="f-e" maxlength="8" value="'+esc(e.e||"📦")+'"></div>'
+    +'<div><label for="f-p">السعر</label><input id="f-p" type="number" min="0" step="any" inputmode="decimal" value="'+esc(e.p)+'"></div>'
+    +'<div><label for="f-o">السعر قبل الخصم (اختياري)</label><input id="f-o" type="number" min="0" step="any" inputmode="decimal" value="'+esc(e.o||"")+'"></div>'
+    +'<div><label for="f-b">لون الخلفية</label><input id="f-b" type="color" value="'+esc(/^#[0-9a-f]{6}$/i.test(e.bg||"")?e.bg:"#dfe4ff")+'"></div>'
+    +'<div class="w"><label for="f-d">وصف المنتج</label><textarea id="f-d" rows="4" maxlength="2000" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--bg)">'+esc(e.d)+'</textarea></div>'
+    +'<div class="w"><label for="f-file">صور المنتج (تقدر تختار أكتر من صورة)</label><input id="f-file" type="file" accept="image/*" multiple></div>'
+    +'<div class="w"><label for="f-iu">أو رابط / اسم ملف (مثال: images/a.jpg)</label><div class="acts"><input id="f-iu" dir="ltr" style="flex:1"><button class="sm" data-a="addimg">إضافة</button></div></div></div>'
+    +'<div id="gal" class="acts" style="margin-bottom:12px">'+galHtml()+'</div>'
+    +'<h3>التقييمات</h3><div id="revs">'+revsHtml()+'</div><div class="fg" style="margin-top:8px"><div><label for="rv-n">اسم العميل</label><input id="rv-n" maxlength="40"></div><div><label for="rv-r">التقييم</label><select id="rv-r"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select></div><div class="w"><label for="rv-t">نص التقييم</label><input id="rv-t" maxlength="300"></div></div><button class="sm" data-a="addrev" style="margin-bottom:12px">إضافة التقييم</button>'
+    +'<div class="err" id="err" role="alert"></div><div class="acts"><button class="btn" data-a="save">'+(e.id?"حفظ التعديل":"إضافة المنتج")+'</button>'+(e.id?'<button class="sm" data-a="cancel">إلغاء</button>':'')+'</div></div>';
+    h+='<div class="box"><h3>المنتجات ('+num(S.products.length)+')</h3>'+(S.products.map(function(p){
+      return'<div class="ar">'+th(p)+'<div><b>'+esc(p.n)+'</b><br><small>'+esc(p.c)+(p.on===false?" (مخفي)":"")+'</small></div><input class="pi" type="number" min="0" step="any" inputmode="decimal" value="'+esc(p.p)+'" data-id="'+p.id+'" aria-label="سعر '+esc(p.n)+'"><div class="acts"><button class="sm" data-a="edit" data-id="'+p.id+'">تعديل</button><button class="sm" data-a="hide" data-id="'+p.id+'">'+(p.on===false?"إظهار":"إخفاء")+'</button><button class="sm d" data-a="del" data-id="'+p.id+'">'+(confirm_==="p"+p.id?"تأكيد الحذف؟":"حذف")+'</button></div></div>'}).join("")||"<p>مفيش منتجات.</p>")+'</div>';
+    return h;
+  }
+  function couponsHtml(){
+    return'<div class="box"><h3>إضافة كود خصم</h3><div class="fg"><div><label for="c-c">الكود</label><input id="c-c" dir="ltr" maxlength="20" placeholder="BUY10"></div><div><label for="c-t">النوع</label><select id="c-t"><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت</option></select></div><div class="w"><label for="c-v">القيمة</label><input id="c-v" type="number" min="1" step="any" inputmode="decimal"></div></div><div class="err" id="err" role="alert"></div><button class="btn" data-a="addc">إضافة الكود</button></div>'
+    +'<div class="box"><h3>الأكواد ('+num(S.coupons.length)+')</h3>'+(S.coupons.map(function(c,i){return'<div class="rowc"><div><b dir="ltr">'+esc(c.code)+'</b> — '+num(c.value)+(c.type==="percent"?"%":" ج.م")+(c.on===false?" (متوقف)":"")+'</div><div class="acts"><button class="sm" data-a="togc" data-i="'+i+'">'+(c.on===false?"تفعيل":"إيقاف")+'</button><button class="sm d" data-a="delc" data-i="'+i+'">'+(confirm_==="c"+i?"تأكيد؟":"حذف")+'</button></div></div>'}).join("")||"<p>مفيش أكواد.</p>")+'</div>';
+  }
+  function offersHtml(){
+    return'<div class="box"><h3>إضافة عرض (بيظهر كشريط أعلى المتجر)</h3><label for="o-t">نص العرض</label><input id="o-t" maxlength="90" placeholder="خصم 20% على الأزياء لمدة أسبوع"><div class="err" id="err" role="alert"></div><button class="btn" data-a="addo">إضافة العرض</button></div>'
+    +'<div class="box"><h3>العروض ('+num(S.offers.length)+')</h3>'+(S.offers.map(function(o,i){return'<div class="rowc"><div>'+esc(o.text)+(o.on===false?" (متوقف)":"")+'</div><div class="acts"><button class="sm" data-a="togo" data-i="'+i+'">'+(o.on===false?"تفعيل":"إيقاف")+'</button><button class="sm d" data-a="delo" data-i="'+i+'">'+(confirm_==="o"+i?"تأكيد؟":"حذف")+'</button></div></div>'}).join("")||"<p>مفيش عروض.</p>")+'</div>'
+    +'<div class="box"><p>لعرض خصم على منتج بعينه: في تبويب المنتجات اكتب "السعر قبل الخصم" وهيظهر عليه شارة نسبة الخصم تلقائياً.</p></div>';
+  }
+  function settingsHtml(){
+    return'<div class="box"><h3>إعدادات المتجر</h3><div class="fg"><div class="w"><label for="s-w">رقم واتساب (للطلبات)</label><input id="s-w" type="tel" dir="ltr" value="'+esc(S.whatsapp)+'" placeholder="201031438940"></div><div><label for="s-s">تكلفة الشحن</label><input id="s-s" type="number" min="0" value="'+esc(S.shipping)+'"></div><div><label for="s-f">شحن مجاني فوق</label><input id="s-f" type="number" min="0" value="'+esc(S.freeShipping)+'"></div></div><div class="err" id="err" role="alert"></div><button class="btn" data-a="sets">حفظ الإعدادات</button></div>';
+  }
+  function render(){
+    var T=[["products","المنتجات"],["coupons","أكواد الخصم"],["offers","العروض"],["settings","الإعدادات"]];
+    $("tabs").innerHTML=T.map(function(t){return'<button class="chip" data-a="tab" data-v="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>'}).join("");
+    $("main").innerHTML=tab==="products"?productsHtml():tab==="coupons"?couponsHtml():tab==="offers"?offersHtml():settingsHtml();
+  }
+  function readImg(file,cb){
+    var r=new FileReader();
+    r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.75))};im.onerror=function(){cb(null)};im.src=r.result};
+    r.onerror=function(){cb(null)};r.readAsDataURL(file);
+  }
+  function err(m){var e=$("err");if(e)e.textContent=m}
+  function exportData(){
+    var txt="window.STORE="+JSON.stringify(S,null,1)+";\n",b=new Blob([txt],{type:"text/javascript"}),u=URL.createObjectURL(b),a=document.createElement("a");
+    a.href=u;a.download="data.js";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1500);toast("تم تنزيل data.js. ارفعه على GitHub.");
+  }
+  document.addEventListener("click",function(ev){
+    var t=ev.target.closest("button");if(!t||!t.dataset.a)return;
+    var a=t.dataset.a,id=Number(t.dataset.id),i=Number(t.dataset.i),p=id?find(id):null;
+    if(a==="tab"){tab=t.dataset.v;ed={};confirm_=null;render();return}
+    if(a==="export"){exportData();return}
+    if(a==="reset"){if(confirm_==="reset"){try{localStorage.removeItem("buyme_draft")}catch(e){}location.reload()}else{confirm_="reset";t.textContent="تأكيد التجاهل؟"}return}
+    if(a==="cancel"){ed={};render();return}
+    if(a==="edit"&&p){ed=JSON.parse(JSON.stringify(p));ed.imgs=Array.isArray(ed.imgs)&&ed.imgs.length?ed.imgs:(ed.img?[ed.img]:[]);ed.rev=ed.rev||[];tab="products";render();window.scrollTo(0,0);return}
+    if(a==="addimg"){var iu=$("f-iu").value.trim();if(!okImg(iu)){err("رابط الصورة غير صالح.");return}ensure();ed.imgs.push(iu);$("f-iu").value="";$("gal").innerHTML=galHtml();err("");return}
+    if(a==="mainimg"){ensure();ed.imgs.unshift(ed.imgs.splice(i,1)[0]);$("gal").innerHTML=galHtml();return}
+    if(a==="delimg"){ensure();ed.imgs.splice(i,1);$("gal").innerHTML=galHtml();return}
+    if(a==="addrev"){var rn=$("rv-n").value.trim(),rt=$("rv-t").value.trim();if(!rn||rt.length<2){err("اكتب اسم العميل ونص التقييم.");return}ensure();ed.rev.push({n:rn,r:Number($("rv-r").value),t:rt,dt:new Date().toLocaleDateString("ar-EG")});$("rv-n").value="";$("rv-t").value="";$("revs").innerHTML=revsHtml();err("");return}
+    if(a==="delrev"){ensure();ed.rev.splice(i,1);$("revs").innerHTML=revsHtml();return}
+    if(a==="save"){
+      var n=$("f-n").value.trim(),c=$("f-c").value.trim()||"عام",pr=parseFloat($("f-p").value),o=parseFloat($("f-o").value),u=$("f-iu").value.trim();
+      if(n.length<2){err("اكتب اسم المنتج.");return}
+      if(isNaN(pr)||pr<0){err("اكتب سعر صحيح.");return}
+      if(o>0&&o<=pr){err("السعر قبل الخصم لازم يكون أكبر من السعر الحالي.");return}
+      if(u&&!okImg(u)){err("رابط الصورة غير صالح.");return}ensure();if(u)ed.imgs.push(u);
+      var obj={id:ed.id||nextId(),n:n,c:c,p:pr,o:o>0?o:null,e:$("f-e").value.trim()||"📦",bg:$("f-b").value,img:ed.imgs[0]||"",imgs:ed.imgs.slice(),d:$("f-d").value.trim(),rev:ed.rev.slice(),on:ed.on!==false};
+      var ex=ed.id?find(ed.id):null;if(ex)S.products[S.products.indexOf(ex)]=obj;else S.products.push(obj);
+      ed={};save();render();toast("تم الحفظ ✓");return;
+    }
+    if(a==="hide"&&p){p.on=p.on===false;save();render();return}
+    if(a==="del"&&p){if(confirm_==="p"+id){S.products.splice(S.products.indexOf(p),1);confirm_=null;save()}else confirm_="p"+id;render();return}
+    if(a==="addc"){
+      var code=$("c-c").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,""),ty=$("c-t").value,v=parseFloat($("c-v").value);
+      if(!code){err("اكتب الكود (حروف إنجليزية وأرقام).");return}
+      if(!(v>0)||(ty==="percent"&&v>100)){err("اكتب قيمة صحيحة.");return}
+      if(S.coupons.some(function(x){return String(x.code).toUpperCase()===code})){err("الكود موجود بالفعل.");return}
+      S.coupons.push({code:code,type:ty,value:v,on:true});save();render();toast("تمت إضافة الكود ✓");return;
+    }
+    if(a==="togc"){S.coupons[i].on=S.coupons[i].on===false;save();render();return}
+    if(a==="delc"){if(confirm_==="c"+i){S.coupons.splice(i,1);confirm_=null;save()}else confirm_="c"+i;render();return}
+    if(a==="addo"){var tx=$("o-t").value.trim();if(tx.length<3){err("اكتب نص العرض.");return}S.offers.push({text:tx,on:true});save();render();toast("تمت إضافة العرض ✓");return}
+    if(a==="togo"){S.offers[i].on=S.offers[i].on===false;save();render();return}
+    if(a==="delo"){if(confirm_==="o"+i){S.offers.splice(i,1);confirm_=null;save()}else confirm_="o"+i;render();return}
+    if(a==="sets"){
+      var w=$("s-w").value.replace(/[\s+\-()]/g,"");if(/^01[0125][0-9]{8}$/.test(w))w="20"+w.slice(1);
+      if(!/^[1-9][0-9]{7,14}$/.test(w)){err("اكتب رقم واتساب صحيح بالصيغة الدولية.");return}
+      S.whatsapp=w;S.shipping=Math.max(0,Number($("s-s").value)||0);S.freeShipping=Math.max(0,Number($("s-f").value)||0);save();render();toast("تم حفظ الإعدادات ✓");return;
+    }
+  });
+  document.addEventListener("change",function(ev){
+    var t=ev.target;
+    if(t.classList.contains("pi")){var p=find(Number(t.dataset.id)),v=parseFloat(t.value);if(!p||isNaN(v)||v<0){toast("سعر غير صحيح");render();return}p.p=v;if(p.o&&p.o<=v)p.o=null;save();toast("تم تحديث السعر ✓")}
+    else if(t.id==="f-file"&&t.files&&t.files.length){ensure();var fl=Array.prototype.slice.call(t.files,0,8),cnt=0;fl.forEach(function(f){readImg(f,function(u){cnt++;if(u)ed.imgs.push(u);else toast("تعذر قراءة إحدى الصور");if(cnt===fl.length){$("gal").innerHTML=galHtml();t.value=""}})})}
+  });
+  render();
+})();
+</script>
+</body>
+</html>
